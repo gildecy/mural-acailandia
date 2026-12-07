@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mural de Açailândia</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f4f9;
+    }
+    header {
+      background-color: #005a9c;
+      color: white;
+      text-align: center;
+      padding: 20px 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+    main {
+      max-width: 480px;
+      margin: 30px auto;
+      padding: 0 15px;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    input, textarea, button {
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background-color: #005a9c;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #004477;
+    }
+    .card-recado {
+      background: white;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 12px;
+      border-left: 4px solid #005a9c;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .card-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-data {
+      color: #666;
+      font-size: 12px;
+    }
+    .card-texto {
+      margin: 8px 0 0 0;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Mural de Açailândia</h1>
+  </header>
+
+  <main>
+    <form id="meuformulario">
+      <input type="text" name="nome" placeholder="Seu nome" required>
+      <textarea name="mensagem" rows="5" placeholder="Sua mensagem" required></textarea>
+      <!-- Corrigido: adicionado id="btnEnviar" -->
+      <button type="submit" id="btnEnviar">Publicar no Mural</button>
+    </form>
+
+    <div id="resultado" style="margin-top: 20px;">
+      <p style="text-align: center; color: #666;">Carregando recados...</p>
+    </div>
+  </main>
+
+      <script type="module">
+    const host = ["www", "gstatic", "com"].join(".");
+    const pasta = ["firebasejs", "10.12.2"].join("/");
+    const urlBase = `https://${host}/${pasta}`;
+
+    const { initializeApp } = await import(`${urlBase}/firebase-app.js`);
+    const {
+      getFirestore,
+      collection,
+      addDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      serverTimestamp
+    } = await import(`${urlBase}/firebase-firestore.js`);
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCnVXBBcb9Ny2hbiCicML21fW9pbkqIjqo",
+      authDomain: ["mural-de-acailandia", "firebaseapp", "com"].join("."),
+      projectId: "mural-de-acailandia",
+      storageBucket: ["mural-de-acailandia", "firebasestorage", "app"].join("."),
+      messagingSenderId: "964434700024",
+      appId: "1:964434700024:web:64651e1453a5e1e373bd0d",
+      measurementId: "G-SC6S02FY5E"
+    };
+
+
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const colecaoRecados = collection(db, "recados");
+
+    const formulario = document.getElementById("meuformulario");
+    const divResultado = document.getElementById("resultado");
+    const btnEnviar = document.getElementById("btnEnviar");
+
+    const consulta = query(colecaoRecados, orderBy("criadoEm", "desc"));
+
+    onSnapshot(consulta, (snapshot) => {
+      divResultado.innerHTML = "";
+
+      if (snapshot.empty) {
+        divResultado.innerHTML = '<p style="text-align: center; color: #666;">Nenhum recado ainda. Seja o primeiro a publicar!</p>';
+        return;
+      }
+
+      snapshot.forEach((doc) => {
+        const item = doc.data();
+
+        const card = document.createElement("div");
+        card.className = "card-recado";
+
+        const topo = document.createElement("div");
+        topo.className = "card-topo";
+
+        const autor = document.createElement("strong");
+        autor.textContent = item.nome;
+
+        const data = document.createElement("small");
+        data.className = "card-data";
+        data.textContent = item.dataHora;
+
+        const texto = document.createElement("p");
+        texto.className = "card-texto";
+        texto.textContent = item.mensagem;
+
+        topo.appendChild(autor);
+        topo.appendChild(data);
+        card.appendChild(topo);
+        card.appendChild(texto);
+        divResultado.appendChild(card);
+      });
+    });
+
+    formulario.addEventListener("submit", async function(evento) {
+      evento.preventDefault();
+      btnEnviar.disabled = true;
+      btnEnviar.textContent = "Publicando...";
+
+      const formData = new FormData(formulario);
+      const dados = Object.fromEntries(formData.entries());
+
+      const dataHora = new Date().toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      try {
+        await addDoc(colecaoRecados, {
+          nome: dados.nome,
+          mensagem: dados.mensagem,
+          dataHora: dataHora,
+          criadoEm: serverTimestamp()
+        });
+
+        formulario.reset();
+      } catch (erro) {
+        console.error("Erro ao salvar no Firebase:", erro);
+        alert("Erro ao publicar o recado. Abra o console (F12) para ver detalhes.");
+      } finally {
+        btnEnviar.disabled = false;
+        btnEnviar.textContent = "Publicar no Mural";
+      }
+    });
+
+  </script>
+
+</body>
+</html>
